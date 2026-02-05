@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div x-data="{
+    isLoading: false,
+    inputText: '',
+    result: null,
+    options: {
+        enable_case_folding: true,
+        enable_slang_normalization: true,
+        enable_stopword_removal: true
+    },
+    normalize() {
+        if (!this.inputText.trim()) return;
+
+        this.isLoading = true;
+        this.result = null;
+
+        fetch('/normalize', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                text: this.inputText,
+                options: this.options
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            this.isLoading = false;
+            if (data.success) {
+                this.result = data;
+            } else {
+                alert('Error: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(err => {
+            this.isLoading = false;
+            console.error(err);
+            alert('Request failed: ' + err.message);
+        });
+    },
+    reset() {
+        this.inputText = '';
+        this.result = null;
+    },
+    copyResult() {
+        if (this.result) {
+            navigator.clipboard.writeText(this.result.normalized);
+        }
+    }
+}">
+
+    <div class="text-center mb-10 transition-all duration-700 ease-out transform" x-show="!result">
+        <h1 class="text-4xl font-bold tracking-tight mb-3 text-black">Normalisasi Teks.</h1>
+        <p class="text-ios-gray text-lg">Ubah Bahasa Gaul menjadi Bahasa Indonesia Baku secara instan.</p>
+    </div>
+
+    <div class="flex flex-wrap gap-3 mb-6 justify-center" x-show="!result">
+        <label
+            class="flex items-center gap-2 bg-white rounded-xl px-4 py-2 shadow-sm border border-ios-border cursor-pointer hover:shadow-md transition">
+            <input type="checkbox" x-model="options.enable_case_folding" class="w-4 h-4 accent-ios-blue">
+            <span class="text-sm font-medium">Case Folding</span>
+        </label>
+        <label
+            class="flex items-center gap-2 bg-white rounded-xl px-4 py-2 shadow-sm border border-ios-border cursor-pointer hover:shadow-md transition">
+            <input type="checkbox" x-model="options.enable_slang_normalization" class="w-4 h-4 accent-ios-blue">
+            <span class="text-sm font-medium">Slang → Baku</span>
+        </label>
+        <label
+            class="flex items-center gap-2 bg-white rounded-xl px-4 py-2 shadow-sm border border-ios-border cursor-pointer hover:shadow-md transition">
+            <input type="checkbox" x-model="options.enable_stopword_removal" class="w-4 h-4 accent-ios-blue">
+            <span class="text-sm font-medium">Hapus Stopword</span>
+        </label>
+    </div>
+
+    <div class="bg-white rounded-3xl shadow-ios border border-ios-border p-6 mb-6 transition-all duration-300"
+        :class="{ 'scale-95 opacity-50': isLoading }" x-show="!result">
+
+        <textarea x-model="inputText" placeholder="Ketik teks Bahasa Gaul di sini... contoh: gw gk tau knp dia bgtu"
+            class="w-full h-32 resize-none outline-none text-lg placeholder-gray-400" @keydown.meta.enter="normalize()"
+            @keydown.ctrl.enter="normalize()">
+        </textarea>
+
+        <div class="flex justify-between items-center mt-4 pt-4 border-t border-gray-100">
+            <span class="text-sm text-ios-gray" x-text="inputText.length + ' karakter'"></span>
+            <button @click="normalize()" :disabled="!inputText.trim() || isLoading"
+                class="bg-ios-blue text-white px-6 py-2.5 rounded-xl font-semibold hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+                <span x-show="!isLoading">Normalisasi</span>
+                <span x-show="isLoading" class="flex items-center gap-2">
+                    <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"
+                            fill="none"></circle>
+                        <path class="opacity-75" fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                        </path>
+                    </svg>
+                    Memproses...
+                </span>
+            </button>
+        </div>
+    </div>
+
+    <div x-show="result" x-transition:enter="transition ease-out duration-500"
+        x-transition:enter-start="opacity-0 translate-y-10" x-transition:enter-end="opacity-100 translate-y-0">
+
+        <div class="bg-white rounded-3xl shadow-ios-hover overflow-hidden border border-ios-border mb-6">
+            <div class="p-6 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-green-600 text-sm font-bold">
+                        ✓</div>
+                    <span class="font-semibold text-black">Hasil Normalisasi</span>
+                </div>
+                <div class="flex gap-2">
+                    <button @click="copyResult()"
+                        class="text-ios-blue text-sm font-medium hover:opacity-70 px-3 py-1 bg-blue-50 rounded-lg">
+                        Salin
+                    </button>
+                    <button @click="reset()" class="text-ios-gray text-sm font-medium hover:text-black px-3 py-1">
+                        Baru
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-6 grid md:grid-cols-2 gap-6">
+                <div>
+                    <div class="text-xs font-bold text-ios-gray uppercase tracking-wider mb-2">Original</div>
+                    <div class="text-lg text-gray-600 bg-gray-50 p-4 rounded-xl" x-text="result?.original"></div>
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-ios-green uppercase tracking-wider mb-2">Normalized</div>
+                    <div class="text-lg text-black font-medium bg-green-50 p-4 rounded-xl" x-text="result?.normalized">
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 pb-6">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="bg-gray-50 rounded-xl p-4 text-center">
+                        <div class="text-2xl font-bold text-ios-blue" x-text="result?.statistics?.total_words"></div>
+                        <div class="text-xs text-ios-gray">Total Kata</div>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-4 text-center">
+                        <div class="text-2xl font-bold text-ios-orange" x-text="result?.statistics?.slang_words_found">
+                        </div>
+                        <div class="text-xs text-ios-gray">Kata Gaul</div>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-4 text-center">
+                        <div class="text-2xl font-bold text-red-500" x-text="result?.statistics?.stopwords_removed">
+                        </div>
+                        <div class="text-xs text-ios-gray">Stopwords</div>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-4 text-center">
+                        <div class="text-2xl font-bold text-ios-green"
+                            x-text="result?.statistics?.processing_time_ms + ' ms'"></div>
+                        <div class="text-xs text-ios-gray">Waktu</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-ios overflow-hidden border border-ios-border">
+            <div class="p-6 border-b border-gray-100 bg-gray-50">
+                <span class="font-semibold text-black">Pipeline Preprocessing</span>
+            </div>
+            <div class="p-6 space-y-4">
+                <template x-for="(step, index) in result?.pipeline" :key="index">
+                    <div class="flex gap-4 items-start">
+                        <div class="w-8 h-8 rounded-full bg-ios-blue text-white flex items-center justify-center text-sm font-bold flex-shrink-0"
+                            x-text="index + 1"></div>
+                        <div class="flex-1">
+                            <div class="font-semibold text-black" x-text="step.step"></div>
+                            <div class="text-sm text-ios-gray mb-2" x-text="step.description"></div>
+                            <div class="bg-gray-50 rounded-xl p-3 text-sm font-mono text-gray-700 break-all"
+                                x-text="step.result"></div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-12" x-show="!result">
+        <h2 class="text-xl font-bold text-black mb-4">Contoh Teks</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-ios-border hover:shadow-md transition cursor-pointer"
+                @click="inputText = 'gw gk tau knp dia bgtu'">
+                <div class="text-sm text-ios-gray mb-1">Klik untuk mencoba:</div>
+                <div class="font-medium text-black">"gw gk tau knp dia bgtu"</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-ios-border hover:shadow-md transition cursor-pointer"
+                @click="inputText = 'lu mau kmn skrg? gue lg sibuk bgt nih'">
+                <div class="text-sm text-ios-gray mb-1">Klik untuk mencoba:</div>
+                <div class="font-medium text-black">"lu mau kmn skrg? gue lg sibuk bgt nih"</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-ios-border hover:shadow-md transition cursor-pointer"
+                @click="inputText = 'udh mkn blm? ntar gw traktir deh'">
+                <div class="text-sm text-ios-gray mb-1">Klik untuk mencoba:</div>
+                <div class="font-medium text-black">"udh mkn blm? ntar gw traktir deh"</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-ios-border hover:shadow-md transition cursor-pointer"
+                @click="inputText = 'emg gitu yg namanya hidup, kadang susah kadang gampang'">
+                <div class="text-sm text-ios-gray mb-1">Klik untuk mencoba:</div>
+                <div class="font-medium text-black">"emg gitu yg namanya hidup, kadang susah kadang gampang"</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-12 text-center text-sm text-ios-gray" x-show="!result">
+        <p>Menggunakan kamus dengan <strong>{{ stats.slang_count }}</strong> kata gaul dan <strong>{{
+                stats.stopword_count }}</strong> stopwords.</p>
+        <p class="mt-1">Tekan <kbd class="bg-gray-200 px-2 py-0.5 rounded text-xs">Ctrl</kbd> + <kbd
+                class="bg-gray-200 px-2 py-0.5 rounded text-xs">Enter</kbd> untuk normalisasi cepat.</p>
+    </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,2 @@
+flask
+Sastrawi>=1.0.1
